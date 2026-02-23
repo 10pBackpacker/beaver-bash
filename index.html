@@ -21,6 +21,7 @@
         html, body {
             width: 100%; height: 100%; overflow: hidden;
             background-color: #000000; /* Black background */
+            overscroll-behavior: none; /* Prevent iOS rubber-band scroll */
         }
         /* Optional: Scanline Overlay */
         body::before {
@@ -34,7 +35,7 @@
         #game-container {
             position: relative; width: 100%; height: 100%;
             overflow: hidden;
-            touch-action: manipulation;
+            touch-action: none;
             background-color: #44AAFF; /* Default Sky blue background */
             border: 5px solid #555;
             /* transition removed */
@@ -690,6 +691,7 @@
         let highScore = 0;
         let playerY = 0;
         let playerVelocityY = 0;
+        let cachedPlayerRect = null; // Updated each frame; used by input handler to avoid forced reflow
         let jumpsRemaining = MAX_JUMPS;
         let isGameOver = true;
         let gameSpeed = INITIAL_GAME_SPEED;
@@ -1278,6 +1280,8 @@
 
          // Tap Input Logic
          function handleTapInput(event) {
+             if (!event.isPrimary) return; // Ignore non-primary touch points (multi-touch)
+             event.preventDefault(); // Prevent ghost clicks and iOS default touch behaviors
              if (isGameOver) return;
 
              const now = Date.now();
@@ -1322,7 +1326,8 @@
                   if (force !== 0) {
                        playerVelocityY = force;
                        jumpsRemaining--;
-                       createParticle('jump', player.getBoundingClientRect().left + player.clientWidth / 2, player.getBoundingClientRect().top + player.clientHeight / 2);
+                       const pr = cachedPlayerRect || player.getBoundingClientRect();
+                       createParticle('jump', pr.left + pr.width / 2, pr.top + pr.height / 2);
                   }
              }
               if (tapCount > 3) {
@@ -1447,6 +1452,7 @@
 
              // 2. Move Obstacles & Check Collision
              const playerRect = player.getBoundingClientRect(); // Get player rect once per frame
+             cachedPlayerRect = playerRect; // Cache for use in input handler
              const obstaclesToRemove = [];
              obstacles.forEach((obstacle, index) => {
                   obstacle.x -= currentScrollSpeed; // Use effective speed
